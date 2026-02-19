@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BST Visualizer - Game Style</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* CSS: Game-inspired UI Design */
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --accent: #00d2ff;
+            --danger: #ff4757;
+            --success: #2ed573;
+            --surface: rgba(255, 255, 255, 0.9);
+            --text-main: #2f3542;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: #eef2f7;
+            background-image: radial-gradient(#d1d9e6 1px, transparent 1px);
+            background-size: 20px 20px;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: var(--text-main);
+        }
+
+        .game-panel {
+            background: var(--surface);
+            backdrop-filter: blur(10px);
+            width: 900px;
+            height: 700px;
+            border-radius: 30px;
+            box-shadow: 20px 20px 60px #d1d9e6, -20px -20px 60px #ffffff;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+
+        /* Top Bar */
+        .status-bar {
+            padding: 20px 40px;
+            background: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #f1f2f6;
+        }
+
+        .title { font-weight: 700; font-size: 1.2rem; letter-spacing: 1px; color: #764ba2; }
+
+        /* Tree View Area */
+        #game-canvas-container {
+            flex-grow: 1;
+            position: relative;
+            overflow: hidden;
+            background: rgba(255,255,255,0.3);
+        }
+
+        #tree-svg { width: 100%; height: 100%; }
+
+        /* Bottom Controls (HUD) */
+        .hud {
+            padding: 30px;
+            background: white;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .input-group {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        input {
+            padding: 15px 20px;
+            border: none;
+            border-radius: 15px;
+            background: #f1f2f6;
+            box-shadow: inset 5px 5px 10px #e2e3e9, inset -5px -5px 10px #ffffff;
+            outline: none;
+            width: 150px;
+            font-weight: 600;
+            transition: 0.3s;
+        }
+
+        button {
+            padding: 15px 25px;
+            border: none;
+            border-radius: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.3s;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            color: white;
+        }
+
+        .btn-primary { background: var(--primary-gradient); box-shadow: 0 5px 15px rgba(118, 75, 162, 0.3); }
+        .btn-delete { background: var(--danger); box-shadow: 0 5px 15px rgba(255, 71, 87, 0.3); }
+        .btn-ghost { background: #dfe6e9; color: #636e72; }
+
+        button:hover { transform: translateY(-3px) scale(1.05); }
+        button:active { transform: translateY(0); }
+
+        /* Animation Classes */
+        .node-animate { animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes popIn { 
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-panel">
+    <div class="status-bar">
+        <div class="title">BST COMMANDER v1.0</div>
+        <div id="log" style="font-weight: 600; color: #a29bfe;">Ready to Initialize...</div>
+    </div>
+
+    <div id="game-canvas-container">
+        <svg id="tree-svg"></svg>
+    </div>
+
+    <div class="hud">
+        <div class="input-group">
+            <input type="number" id="valInput" placeholder="VALUE">
+        </div>
+        <button class="btn-primary" onclick="actionInsert()">Insert</button>
+        <button class="btn-primary" style="background: var(--accent);" onclick="actionSearch()">Search</button>
+        <button class="btn-delete" onclick="actionDelete()">Delete</button>
+        <button class="btn-ghost" onclick="actionClear()">Reset</button>
+    </div>
+</div>
+
+<script>
+    /* JavaScript Logic: BST Core & Visualization */
+    class Node {
+        constructor(v) {
+            this.v = v;
+            this.left = null;
+            this.right = null;
+        }
+    }
+
+    let root = null;
+    const svg = document.getElementById('tree-svg');
+    const log = document.getElementById('log');
+
+    // --- CRUD OPERATIONS ---
+
+    // 1. CREATE (Insert)
+    function actionInsert() {
+        const v = getVal();
+        if (v === null) return;
+        if (search(root, v)) {
+            updateLog(`Conflict: Value ${v} already exists!`, "#ff9f43");
+            return;
+        }
+        root = insert(root, v);
+        updateLog(`Success: Node ${v} deployed.`, "var(--success)");
+        renderAll();
+    }
+
+    function insert(node, v) {
+        if (!node) return new Node(v);
+        if (v < node.v) node.left = insert(node.left, v);
+        else node.right = insert(node.right, v);
+        return node;
+    }
+
+    // 2. READ (Search)
+    function actionSearch() {
+        const v = getVal();
+        if (v === null) return;
+        const found = search(root, v);
+        updateLog(found ? `Located: Node ${v} is online.` : `Error: Node ${v} not found.`, found ? "var(--accent)" : "var(--danger)");
+    }
+
+    function search(node, v) {
+        if (!node) return false;
+        if (node.v === v) return true;
+        return v < node.v ? search(node.left, v) : search(node.right, v);
+    }
+
+    // 3. UPDATE (Implemented as Delete + Insert logic in BST)
+
+    // 4. DELETE
+    function actionDelete() {
+        const v = getVal();
+        if (v === null) return;
+        if (!search(root, v)) {
+            updateLog(`Target Missing: Node ${v} not found.`, "var(--danger)");
+            return;
+        }
+        root = del(root, v);
+        updateLog(`Decommissioned: Node ${v} removed.`, "var(--danger)");
+        renderAll();
+    }
+
+    function del(node, v) {
+        if (!node) return null;
+        if (v < node.v) node.left = del(node.left, v);
+        else if (v > node.v) node.right = del(node.right, v);
+        else {
+            if (!node.left) return node.right;
+            if (!node.right) return node.left;
+            let min = node.right;
+            while (min.left) min = min.left;
+            node.v = min.v;
+            node.right = del(node.right, min.v);
+        }
+        return node;
+    }
+
+    // --- VISUALIZATION ENGINE ---
+
+    function renderAll() {
+        svg.innerHTML = '';
+        if (root) {
+            const width = svg.clientWidth;
+            draw(root, width / 2, 80, width / 4);
+        }
+    }
+
+    function draw(node, x, y, space) {
+        if (node.left) {
+            line(x, y, x - space, y + 80);
+            draw(node.left, x - space, y + 80, space / 2);
+        }
+        if (node.right) {
+            line(x, y, x + space, y + 80);
+            draw(node.right, x + space, y + 80, space / 2);
+        }
+        circle(x, y, node.v);
+    }
+
+    function circle(x, y, v) {
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.setAttribute("class", "node-animate");
+        g.innerHTML = `
+            <defs>
+                <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+                    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.2"/>
+                </filter>
+            </defs>
+            <circle cx="${x}" cy="${y}" r="25" fill="white" stroke="url(#grad)" stroke-width="3" filter="url(#shadow)" />
+            <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" style="stop-color:#667eea" />
+                <stop offset="100%" style="stop-color:#764ba2" />
+            </linearGradient>
+            <text x="${x}" y="${y + 6}" text-anchor="middle" font-weight="700" font-size="14" fill="#2d3436">${v}</text>
+        `;
+        svg.appendChild(g);
+    }
+
+    function line(x1, y1, x2, y2) {
+        const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        l.setAttribute("x1", x1); l.setAttribute("y1", y1);
+        l.setAttribute("x2", x2); l.setAttribute("y2", y2);
+        l.setAttribute("stroke", "#d1d9e6"); l.setAttribute("stroke-width", "3");
+        l.setAttribute("stroke-linecap", "round");
+        svg.appendChild(l);
+    }
+
+    // --- HELPERS ---
+    function getVal() {
+        const el = document.getElementById('valInput');
+        const v = parseInt(el.value);
+        el.value = '';
+        return isNaN(v) ? null : v;
+    }
+
+    function updateLog(msg, color) {
+        log.style.color = color;
+        log.innerText = msg;
+    }
+
+    function actionClear() {
+        root = null;
+        updateLog("System Reset: All nodes wiped.", "#636e72");
+        renderAll();
+    }
+
+    window.addEventListener('resize', renderAll);
+</script>
+
+</body>
+</html>
